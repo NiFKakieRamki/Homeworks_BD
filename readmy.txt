@@ -1,1 +1,83 @@
-ДОМАШНИЕ ЗАДАНИЯ ПО БАЗЕ ДАННЫХ
+Задача: Кафедры и Специальности
+
+--- Этап 1: Создание таблиц
+    Создайте две таблицы в вашей текущей базе данных:
+
+
+        1. Таблица departments (Кафедры)
+        — id
+        — dept_name (Название кафедры, например: 'Кафедра ИТ', 'Кафедра Физики')
+
+CREATE TABLE departments(
+	id SERIAL PRIMARY KEY,
+	dept_name VARCHAR(50) NOT NULL
+);
+
+
+        2. Таблица specialties (Специальности)
+        — id
+        — spec_name (Название специальности, например: 'Разработка ПО', 'Квантовая механика')
+        — dept_id (Внешний ключ)
+
+CREATE TABLE specialties(
+	id SERIAL PRIMARY KEY,
+	spec_name VARCHAR(50) NOT NULL,
+	dept_id INTEGER,
+	FOREIGN KEY (dept_id) REFERENCES departments(id)
+);
+
+--- Этап 2: Наполнение данными
+    Добавьте данные так, чтобы у нас были "неидеальные" связи для тестов
+
+        1. Добавьте 3 кафедры.
+        2. Добавьте 4 специальности.
+        — Две специальности привяжите к существующим кафедрам.
+        — Одну специальность привяжите к несуществующему ID (или оставьте NULL, если поле позволяет).
+        — Оставьте одну кафедру, к которой не привязана ни одна специальность.
+
+INSERT INTO departments (dept_name) VALUES
+    ('Кафедра ИТ'),
+    ('Кафедра Физики'),
+    ('Кафедра Математики');
+
+INSERT INTO specialties (spec_name, dept_id) VALUES
+    ('Разработка ПО', 1),
+    ('Квантовая механика', 2),
+    ('Искусственный интеллект', NULL),
+    ('Теоретическая математика', NULL);
+
+
+
+--- Этап 3: Запросы
+
+        Запрос 1 (INNER JOIN): Выведите список пар "Кафедра - Специальность".
+        
+SELECT 
+	d.dept_name,
+	s.spec_name
+FROM departments d
+JOIN specialties s ON d.id = s.dept_id;
+
+
+
+        Запрос 2 (LEFT JOIN): Выведите список всех КАФЕДР и их специальностей.
+
+SELECT d.dept_name, s.spec_name
+FROM departments d 
+LEFT JOIN specialties s ON d.id = s.dept_id;
+
+
+
+        Запрос 3 (RIGHT JOIN): Выведите список всех СПЕЦИАЛЬНОСТЕЙ и их кафедр.
+
+SELECT d.dept_name, s.spec_name
+FROM departments d
+RIGHT JOIN specialties s ON d.id = s.dept_id;
+
+
+
+        Запрос 4 (FULL JOIN): Выведите полную картину реорганизации: все кафедры и все специальности в одной таблице.
+
+SELECT d.dept_name, s.spec_name
+FROM departments d
+FULL JOIN specialties s ON d.id = s.dept_id;
