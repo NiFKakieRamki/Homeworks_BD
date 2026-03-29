@@ -1,1 +1,169 @@
-ДОМАШНИЕ ЗАДАНИЯ ПО БАЗЕ ДАННЫХ
+Практическая работа
+Вам нужно спроектировать базу, где книги и категории связаны «многие-ко-многим», и подготовить отчеты
+
+--- Этап 1: Создание архитектуры 
+        Создайте три таблицы со строгим соблюдением типов данных
+
+
+        1. Таблица books (Книги):
+        — id (SERIAL PRIMARY KEY)
+        — title (VARCHAR 150, NOT NULL)
+        — price (NUMERIC 10, 2)
+
+CREATE TABLE books2(
+	id SERIAL PRIMARY KEY,
+	title VARCHAR(150) NOT NULL,
+	price NUMERIC(10, 2)
+);
+
+
+        2. Таблица categories (Категории/Жанры):
+        — id (SERIAL PRIMARY KEY)
+        — name (VARCHAR 50, UNIQUE NOT NULL)
+
+CREATE TABLE categories (
+	id SERIAL PRIMARY KEY,
+	name VARCHAR(50) UNIQUE NOT NULL
+);
+
+
+        3. Таблица book_categories (Связующая):
+        — book_id (INT, REFERENCES books)
+        — category_id (INT, REFERENCES categories)
+        — added_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+        — Первичный ключ: Составной из (book_id, category_id)
+
+CREATE TABLE book_categories(
+	book_id INTEGER,
+	FOREIGN KEY (book_id) REFERENCES books2(id),
+	category_id INTEGER,
+	FOREIGN KEY (category_id) REFERENCES categories(id),
+	added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY (book_id, category_id)
+);
+
+
+
+
+--- Этап 2: Наполнение данными (по 10 записей)
+
+        1. Категории (10 шт): 'Фантастика', 'Детектив', 'Роман', 'Психология', 'Бизнес', 'Программирование', 'История', 'Триллер', 'Детское', 'Классика'.
+        2. Книги (10 шт): Разные названия и цены (от 100 до 2000 руб).
+        3. Связи: Заполните связующую таблицу так, чтобы:
+        — Минимум 3 книги имели более одной категории (например, 'Триллер' + 'Фантастика').
+        — Минимум одна категория осталась пустой (без книг).
+
+INSERT INTO categories (name) 
+VALUES
+	('Фантастика'),
+	('Детектив'),
+	('Роман'),
+	('Психология'),
+	('Бизнес'),
+	('Программирование'),
+	('История'),
+	('Триллер'),
+	('Детское'),
+	('Классика');
+
+INSERT INTO books2 (title, price) 
+VALUES
+	('Космические странники', 1250),
+	('Тайна старого особняка', 890),
+	('Путь к себе', 670),
+	('Искусство переговоров', 1450),
+	('Алгоритмы для начинающих', 1800),
+	('Средневековая Европа', 950),
+	('Ночной охотник', 780),
+	('Приключения в лесу', 450),
+	('Мастер и Маргарита', 550),
+	('Код да Винчи', 1100);
+
+
+INSERT INTO book_categories (book_id, category_id) 
+VALUES
+	(1, 1),  
+	(1, 8), 
+	(2, 2),  
+	(2, 8),  
+	(3, 3),
+	(4, 5),
+	(5, 6),
+	(6, 7),
+	(7, 8),
+	(8, 9),
+	(9, 10),
+	(10, 2), 
+	(10, 7); 
+
+
+
+
+--- Этап 3: Аналитические отчеты
+
+        Задача 1: Полный каталог
+        Вывести список всех книг и их жанров. Если у книги несколько жанров, она должна появиться в списке несколько раз (по одному разу для каждого жанра).
+        Поля: Название книги, Жанр.
+
+SELECT 
+	b.title,
+	c.name
+FROM books2 b
+JOIN book_categories bc ON b.id = bc.book_id
+JOIN categories c ON bc.category_id = c.id;
+
+
+        Задача 2: Поиск по жанру
+        Вывести все книги, которые относятся к категории 'Программирование'.
+        Поля: Название книги, Цена.
+
+SELECT
+	b.title,
+	b.price
+FROM books2 b
+JOIN book_categories bc ON b.id = bc.book_id
+JOIN categories c ON c.id = bc.category_id
+WHERE c.name = 'Программирование';
+
+
+        Задача 3: Статистика жанров (Агрегация + JOIN)
+        Посчитать, сколько книг представлено в каждом жанре. Вывести жанры, где книг больше 2.
+        Поля: Название жанра, Количество книг.
+
+SELECT 
+	c.name,
+	COUNT(b.id) AS total_books
+FROM categories c
+LEFT JOIN book_categories bc ON c.id = bc.category_id
+LEFT JOIN books2 b ON b.id = bc.book_id
+GROUP BY c.name
+HAVING COUNT(b.title) > 2
+ORDER BY total_books ASC;
+
+
+        Задача 4: Стоимость категорий
+        Найти среднюю цену книг для каждой категории. Отсортировать от самых дорогих жанров к самым дешевым.
+        Поля: Название жанра, Средняя цена.
+
+SELECT 
+	c.name,
+	ROUND(AVG(b.price), 2) AS average_price
+FROM categories c
+JOIN book_categories bc ON c.id = bc.category_id
+JOIN books2 b ON b.id = bc.book_id
+GROUP BY c.name
+ORDER BY average_price DESC;
+
+
+        Задача 5: Книги-универсалы
+        Вывести названия книг, которые входят в 2 и более категории одновременно. 
+        Поля: Название книги, Количество категорий.
+
+SELECT
+	b.title,
+	COUNT(c.id)
+FROM books2 b
+JOIN book_categories bc ON b.id = bc.book_id
+JOIN categories c ON c.id = bc.category_id
+GROUP BY b.title
+HAVING COUNT(c.id) >= 2;
