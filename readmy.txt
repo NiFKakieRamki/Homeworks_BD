@@ -1,1 +1,276 @@
-ДОМАШНИЕ ЗАДАНИЯ ПО БАЗЕ ДАННЫХ
+Экосистема Food Delivery Pro
+Вам необходимо спроектировать ядро базы данных, которое будет обрабатывать заказы, управлять меню ресторанов и хранить данные о клиентах.
+
+Этап 1: Проектирование и создание структуры
+Вам необходимо создать новую базу данных food_delivery_pro и описать в ней следующие сущности
+
+
+1. Рестораны (restaurants): названия, адреса, категории кухни и рейтинги.
+
+    CREATE TABLE restaurants (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        address VARCHAR(200) NOT NULL,
+        category VARCHAR(100),
+        rating NUMERIC(2, 1) CHECK (rating >= 1.0 AND rating <= 5.0)
+    );
+
+
+
+2. Меню (menu_items): список блюд, привязанных к ресторанам (связь 1:N). У блюда должна быть цена и статус наличия.
+
+    CREATE TABLE menu_items (
+        id SERIAL PRIMARY KEY,
+        restaurant_id INTEGER REFERENCES restaurants(id) ON DELETE CASCADE,
+        item_name VARCHAR(255) NOT NULL,
+        price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
+        is_available BOOLEAN DEFAULT TRUE
+    );
+
+
+
+3. Клиенты (customers): база пользователей с их контактными данными.
+
+    CREATE TABLE customers (
+        id SERIAL PRIMARY KEY,
+        full_name VARCHAR(100) NOT NULL,
+        email VARCHAR(255) UNIQUE NOT NULL,
+        registration_date DATE DEFAULT CURRENT_DATE
+    );
+
+
+
+4. Заказы (orders): "шапка" заказа с указанием клиента, даты и статуса (Принят/Доставлен).
+
+    CREATE TABLE orders (
+        id SERIAL PRIMARY KEY,
+        customer_id INTEGER REFERENCES customers(id) ON DELETE CASCADE,
+        order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        status VARCHAR(20) DEFAULT 'Принят'
+    );
+
+
+
+5. Состав заказов (order_items): связующая таблица (Many-to-Many), которая объединяет заказы и блюда, указывая их количество.
+
+    CREATE TABLE order_items (
+        order_id INTEGER REFERENCES orders(id) ON DELETE CASCADE,
+        item_id INTEGER REFERENCES menu_items(id) ON DELETE CASCADE,
+        quantity INTEGER NOT NULL CHECK (quantity > 0),
+        PRIMARY KEY (order_id, item_id )
+    );
+
+
+
+
+Этап 2: Наполнение данными (Big Data)
+Чтобы система выглядела живой, вам нужно наполнить её данными. Минимальные требования
+
+— Минимум 3-4 разных ресторана (Пицца, Суши, Бургеры).
+— Минимум 20 записей в сумме (распределите их между блюдами, клиентами и заказами).
+— В каждом заказе должно быть от 1 до 3 разных блюд.
+
+
+
+    INSERT INTO restaurants (name, address, category, rating)
+    VALUES
+    ('Шляпа', 'ул. Авиационная 26А', 'Пицца', 4.3),
+    ('Капибара', 'ул. Красноармейская 138', 'Суши', 5),
+    ('Бургер Кинг', 'ул. Брянского Фронта 2', 'Бургер', 4);
+
+    INSERT INTO customers (full_name, email)
+    VALUES 
+        ('Иван Иванов', 'ivanov@mail.ru'),
+        ('Анна Петрова', 'a.petrova@mail.ru'),
+        ('Михаил Сидоров', 'm.sidorov@mail.ru'),
+        ('Елена Козлова', 'e.kozlova@mail.ru'),
+        ('Джон Доу', 'john.doe@mail.ru');
+
+    INSERT INTO menu_items (restaurant_id, item_name, price, is_available) 
+    VALUES
+        (1, 'Маргарита', 450.00, TRUE),
+        (1, 'Пепперони', 520.00, TRUE),
+        (1, 'Четыре сыра', 580.00, TRUE),
+        (1, 'Гавайская', 550.00, TRUE),
+        (1, 'Мясная', 600.00, TRUE),
+
+        (2, 'Филадельфия', 620.00, TRUE),
+        (2, 'Калифорния', 580.00, TRUE),
+        (2, 'Дракон', 750.00, TRUE),
+        (2, 'Унаги', 680.00, TRUE),
+        (2, 'Нигири с лососем', 420.00, TRUE),
+        (2, 'Ролл с огурцом', 350.00, TRUE),
+
+        (3, 'Чизбургер', 280.00, TRUE),
+        (3, 'Биг Бургер', 350.00, TRUE),
+        (3, 'Чикен Бургер', 320.00, TRUE),
+        (3, 'Вегги Бургер', 290.00, TRUE),
+        (3, 'Двойной чизбургер', 400.00, TRUE);
+
+
+    INSERT INTO orders (customer_id, order_date, status) VALUES
+    (1, '2024-03-20 12:30:00', 'Доставлен'),
+    (2, '2024-03-20 13:15:00', 'Доставлен'),
+    (3, '2024-03-20 14:45:00', 'Доставлен'),
+    (4, '2024-03-20 15:20:00', 'Доставлен'),
+    (5, '2024-03-20 16:10:00', 'Доставлен');
+
+
+    INSERT INTO order_items (order_id, item_id, quantity) 
+    VALUES
+        (1, 1, 1), 
+        (1, 2, 1), 
+
+        (2, 6, 2), 
+        (2, 7, 1), 
+        (2, 9, 1), 
+
+        (3, 3, 1), 
+
+        (4, 13, 1),
+        (4, 15, 1), 
+
+        (5, 8, 2); 
+
+
+
+
+
+Этап 3: Аналитика и Отчетность
+Заказчик хочет видеть следующие отчеты
+
+
+
+1. Журнал заказов: выведите список: Кто заказывал | В каком ресторане | Когда.
+
+    SELECT 
+        c.full_name AS "Кто заказывал",
+        r.name AS "В каком ресторане",
+        o.order_date AS "Когда"
+    FROM orders o
+    JOIN customers c ON o.customer_id = c.id
+    JOIN order_items oi ON oi.order_id = o.id
+    JOIN menu_items mi ON oi.item_id = mi.id
+    JOIN restaurants r ON mi.restaurant_id = r.id
+    GROUP BY o.id, c.full_name, r.name, o.order_date;
+
+
+
+2. Детализация: выведите все позиции конкретного заказа с расчетом стоимости каждой строки (цена * количество).
+
+    SELECT
+        mi.item_name AS "Блюдо",
+        oi.quantity AS "Количество",
+        mi.price AS "Цена за единицу (руб)",
+        (mi.price * oi.quantity) AS "Стоимость позиции (руб)"
+    FROM order_items oi
+    JOIN menu_items mi ON oi.item_id = mi.id
+    WHERE oi.order_id = 1 
+    ORDER BY "Стоимость позиции (руб)" DESC;
+
+
+
+3. Маркетинг: найдите самого лояльного клиента (кто сделал больше всего заказов).
+
+    SELECT
+        c.full_name AS "Клиент",
+        COUNT(o.id) AS "Количество заказов"
+    FROM customers c
+    JOIN orders o ON c.id = o.customer_id
+    GROUP BY c.id, c.full_name
+    ORDER BY "Количество заказов" DESC;	
+
+
+
+4. Финансы: посчитайте общую выручку по каждому ресторану.
+
+    SELECT
+        r.name AS "Ресторан",
+        SUM(mi.price * oi.quantity) AS "Общая выручка (руб)"
+    FROM restaurants r
+    JOIN menu_items mi ON r.id = mi.restaurant_id
+    JOIN order_items oi ON mi.id = oi.item_id
+    GROUP BY r.id, r.name
+    ORDER BY "Общая выручка (руб)" DESC;
+
+
+
+5. KPI: выведите рестораны, у которых средний чек выше 500 рублей.
+
+    SELECT
+        r.name AS "Ресторан",
+        ROUND(SUM(mi.price * oi.quantity) / COUNT(DISTINCT o.id), 2) AS "Средний чек (руб)"
+    FROM restaurants r
+    JOIN menu_items mi ON r.id = mi.restaurant_id
+    JOIN order_items oi ON mi.id = oi.item_id
+    JOIN orders o ON oi.order_id = o.id
+    GROUP BY r.id, r.name
+    HAVING SUM(mi.price * oi.quantity) / COUNT(DISTINCT o.id) > 500
+    ORDER BY "Средний чек (руб)" DESC;
+
+
+
+
+
+=============================================================================================
+
+Задача 1: Безопасное создание заказа
+Клиент «Иван Иванов» (ID = 1) делает большой заказ в пиццерии «Шляпа».
+
+Задание:
+1. Создать новую запись в таблице orders со статусом 'Принят'.
+2. Добавить в order_items три позиции: 'Маргарита' (ID = 1, кол-во: 2), 'Пепперони' (ID = 2, кол-во: 1), 'Четыре сыра' (ID = 3, кол-во: 1).
+3. Операция должна быть атомарной (выполниться либо полностью, либо никак). Оберните код в транзакцию.
+
+
+    BEGIN TRANSACTION;
+
+    INSERT INTO orders (customer_id, status)
+    VALUES (1, 'Принят')
+    RETURNING id;
+
+    INSERT INTO order_items (order_id, item_id, quantity)
+    VALUES 
+        (currval(pg_get_serial_sequence('orders', 'id')), 1, 2),
+        (currval(pg_get_serial_sequence('orders', 'id')), 2, 1),
+        (currval(pg_get_serial_sequence('orders', 'id')), 3, 1);
+
+    COMMIT;
+
+
+
+
+
+Задача 2: Обработка ошибки и откат
+Клиент «Джон Доу» (ID = 5) пытается сделать заказ, но в системе происходит сбой при указании количества блюд.
+
+Задание:
+1. Начать транзакцию.
+2. Создать заказ для клиента ID = 5.
+3. Попытаться добавить в order_items блюдо с ID = 8, но указать quantity = 0 (что нарушит ограничение CHECK).
+4. Получив ошибку от базы данных, написать и выполнить команду, которая откатит (отменит) создание самого заказа, чтобы в базе не осталось «пустого» заказа.
+
+
+    BEGIN TRANSACTION;
+
+    INSERT INTO orders (customer_id, status)
+    VALUES (5, 'Принят')
+    RETURNING id;
+
+    INSERT INTO order_items (order_id, item_id, quantity)
+    VALUES 
+        (currval(pg_get_serial_sequence('orders', 'id')), 8, 0);
+
+    ROLLBACK;
+
+
+
+Задача 3: Оптимизация текстового поиска
+Операторы поддержки часто ищут клиентов по точному ФИО
+
+Задание:
+1. Написать SQL-команду для создания индекса, ускоряющего поиск по колонке full_name в таблице customers.
+2. Дать индексу понятное и стандартизированное имя.
+
+    CREATE INDEX idx_customers_full_name
+    ON customers (full_name);
